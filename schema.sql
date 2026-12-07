@@ -123,6 +123,17 @@ CREATE TABLE IF NOT EXISTS receta_ingredientes (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- 8D. TABLA: CANALES DE VENTA & CONFIGURACIÓN DE COMISIONES
+CREATE TABLE IF NOT EXISTS canales_venta (
+    id VARCHAR(50) PRIMARY KEY,
+    nombre VARCHAR(120) NOT NULL,
+    estado VARCHAR(30) NOT NULL DEFAULT 'Activo' CHECK (estado IN ('Activo', 'Inactivo')),
+    comision_pct NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
+    tarifa_fija NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
+    detalle VARCHAR(255),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- 9. POLÍTICAS DE ACCESO PÚBLICO (Row-Level Security abierto para desarrollo)
 ALTER TABLE productos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE movimientos_inventario ENABLE ROW LEVEL SECURITY;
@@ -133,6 +144,7 @@ ALTER TABLE cuentas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE configuracion ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recetas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE receta_ingredientes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canales_venta ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Acceso total productos" ON productos FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total movimientos" ON movimientos_inventario FOR ALL USING (true) WITH CHECK (true);
@@ -143,6 +155,7 @@ CREATE POLICY "Acceso total cuentas" ON cuentas FOR ALL USING (true) WITH CHECK 
 CREATE POLICY "Acceso total configuracion" ON configuracion FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total recetas" ON recetas FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total receta_ingredientes" ON receta_ingredientes FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Acceso total canales_venta" ON canales_venta FOR ALL USING (true) WITH CHECK (true);
 
 -- 10. DATOS INICIALES DE CONFIGURACIÓN
 INSERT INTO configuracion (id, nombre_comercial, rif, telefono, email, direccion, moneda, tasa_cambio, iva)
@@ -150,4 +163,11 @@ VALUES ('config_global', 'Auto Repuestos BG III C.A.', 'J-40615751-1', '+58 412-
 ON CONFLICT (id) DO UPDATE SET
   nombre_comercial = EXCLUDED.nombre_comercial,
   rif = EXCLUDED.rif;
+
+INSERT INTO canales_venta (id, nombre, estado, comision_pct, tarifa_fija, detalle) VALUES
+('Local', 'Local / Mostrador', 'Activo', 0.00, 0.00, 'Venta presencial directa en tienda'),
+('Delivery', 'Delivery Propio', 'Activo', 0.00, 2.00, 'Flota y motorizados propios'),
+('WhatsApp', 'WhatsApp Commerce', 'Activo', 0.00, 0.00, 'Catálogo y atención directa por chat'),
+('Web', 'Tienda Web / QR', 'Activo', 2.50, 0.00, 'autorepuestosbg3.bg.site')
+ON CONFLICT (id) DO NOTHING;
 

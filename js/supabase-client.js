@@ -664,8 +664,14 @@ function vincularFormularioVenta() {
         setTimeout(() => saleModal.classList.add('hidden'), 200);
       }
 
-      // Recargar tabla de ventas
+      // Recargar tabla de ventas o canales si corresponde
       await sincronizarVentasUI();
+      if (document.getElementById('channelsTable')) {
+        await sincronizarCanalesUI();
+      }
+      if (document.getElementById('homeMonthlyRevenueKpi')) {
+        await sincronizarDashboardHomeUI();
+      }
 
     } catch (err) {
       console.error('Error al registrar venta en Supabase:', err);
@@ -3737,6 +3743,335 @@ function vincularFormulariosRecetas() {
   });
 }
 
+// ============================================================================
+// MÓDULO: CANALES DE VENTAS & INTEGRACIONES (canales-ventas.html)
+// ============================================================================
+
+const CANALES_DEFAULT = [
+  { id: 'Local', nombre: 'Local / Mostrador', estado: 'Activo', comision_pct: 0, tarifa_fija: 0, detalle: 'Venta presencial directa', icon: 'store', colorClass: 'text-[#7036ee]' },
+  { id: 'Delivery', nombre: 'Delivery Propio', estado: 'Activo', comision_pct: 0, tarifa_fija: 2.00, detalle: 'Flota y repartidores propios', icon: 'bike', colorClass: 'text-coral-500' },
+  { id: 'WhatsApp', nombre: 'WhatsApp Commerce', estado: 'Activo', comision_pct: 0, tarifa_fija: 0, detalle: 'Catálogo y pedidos por chat', icon: 'message-square', colorClass: 'text-emerald-500' },
+  { id: 'Web', nombre: 'Tienda Web / QR', estado: 'Activo', comision_pct: 2.5, tarifa_fija: 0, detalle: 'autorepuestosbg3.bg.site', icon: 'globe', colorClass: 'text-blue-500' }
+];
+
+let canalesVentasCache = [];
+let canalesConfigCache = [];
+
+async function apiObtenerCanalesConfig() {
+  let canales = CANALES_DEFAULT.map(c => ({ ...c }));
+
+  try {
+    const localRaw = localStorage.getItem('bg_channels_config');
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw);
+      if (Array.isArray(parsed)) {
+        canales = canales.map(def => {
+          const found = parsed.find(x => x.id === def.id);
+          return found ? { ...def, ...found } : def;
+        });
+      }
+    }
+  } catch (e) {}
+
+  if (window.supabaseClient) {
+    try {
+      const { data, error } = await window.supabaseClient
+        .from('canales_venta')
+        .select('*');
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        canales = canales.map(def => {
+          const found = data.find(x => x.id === def.id);
+          return found ? { ...def, ...found } : def;
+        });
+        localStorage.setItem('bg_channels_config', JSON.stringify(canales));
+      }
+    } catch (err) {
+      console.warn('Canales usó configuración local fallback:', err);
+    }
+  }
+
+  return canales;
+}
+
+async function apiGuardarCanalesConfig(canalesActualizados) {
+  localStorage.setItem('bg_channels_config', JSON.stringify(canalesActualizados));
+
+  if (window.supabaseClient) {
+    try {
+      const payload = canalesActualizados.map(c => ({
+        id: c.id,
+        nombre: c.nombre,
+        estado: c.estado,
+        comision_pct: Number(c.comision_pct) || 0,
+        tarifa_fija: Number(c.tarifa_fija) || 0,
+        detalle: c.detalle || '',
+        updated_at: new Date().toISOString()
+      }));
+
+      const { error } = await window.supabaseClient
+        .from('canales_venta')
+        .upsert(payload);
+
+      if (error) {
+        console.warn('Aviso al guardar canales_venta en Supabase (se conservó en local):', error.message);
+      }
+    } catch (err) {
+      console.warn('Fallo al persistir canales_venta en Supabase:', err);
+    }
+  }
+
+  mostrarNotificacion('¡Configuración de canales guardada correctamente!', 'success');
+  return true;
+}
+
+function renderizarCanalesUI() {
+  const channelsTable = document.getElementById('channelsTable');
+  if (!channelsTable) return;
+  const tbody = channelsTable.querySelector('tbody');
+  if (!tbody) return;
+
+  const periodo = document.getElementById('channelsPeriodSelect')?.value || 'mes';
+  const ahora = new Date();
+  const hoyStr = ahora.toDateString();
+  const mesActual = ahora.getMonth();
+  const anioActual = ahora.getFullYear();
+
+  // Actualizar las 4 tarjetas superiores (siempre muestran "Hoy" + estado + detalle)
+  canalesConfigCache.forEach(c => {
+    const ventasHoyCanal = canalesVentasCache.filter(v => {
+      if ((v.canal || 'Local').toLowerCase() !== c.id.toLowerCase()) return false;
+      if ((v.estado || '').toLowerCase() === 'cancelada') return false;
+      const f = v.created_at ? new Date(v.created_at) : ahora;
+      return f.toDateString() === hoyStr;
+    });
+
+    const ordenesHoy = ventasHoyCanal.length;
+    const totalHoy = ventasHoyCanal.reduce((acc, v) => acc + (Number(v.total) || 0), 0);
+
+    const badgeEl = document.getElementById(`statusBadge${c.id}`);
+    const detailEl = document.getElementById(`detail${c.id}`);
+    const ordersEl = document.getElementById(`ordersToday${c.id}`);
+    const revEl = document.getElementById(`revenueToday${c.id}`);
+
+    if (badgeEl) {
+      const activo = c.estado === 'Activo';
+      badgeEl.textContent = activo ? (c.id === 'WhatsApp' ? 'Conectado' : c.id === 'Web' ? 'Online' : 'Activo') : 'Inactivo';
+      badgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${activo ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`;
+    }
+    if (detailEl) detailEl.textContent = c.detalle || '';
+    if (ordersEl) ordersEl.textContent = `${ordenesHoy} pedido${ordenesHoy !== 1 ? 's' : ''}`;
+    if (revEl) revEl.textContent = `$${totalHoy.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  });
+
+  // Filtrar ventas según período seleccionado para la tabla comparativa
+  const ventasPeriodo = canalesVentasCache.filter(v => {
+    if ((v.estado || '').toLowerCase() === 'cancelada') return false;
+    const f = v.created_at ? new Date(v.created_at) : ahora;
+    if (periodo === 'hoy') return f.toDateString() === hoyStr;
+    if (periodo === 'mes') return f.getMonth() === mesActual && f.getFullYear() === anioActual;
+    return true;
+  });
+
+  tbody.innerHTML = '';
+  canalesConfigCache.forEach(c => {
+    const ventasCanal = ventasPeriodo.filter(v => (v.canal || 'Local').toLowerCase() === c.id.toLowerCase());
+    const numOrdenes = ventasCanal.length;
+    const totalBruto = ventasCanal.reduce((acc, v) => acc + (Number(v.total) || 0), 0);
+    const ticketProm = numOrdenes > 0 ? (totalBruto / numOrdenes) : 0;
+
+    const pct = Number(c.comision_pct) || 0;
+    const tarifaFija = Number(c.tarifa_fija) || 0;
+    const descuentoComision = (totalBruto * (pct / 100)) + (tarifaFija * numOrdenes);
+    const netoEstimado = Math.max(0, totalBruto - descuentoComision);
+
+    let comisionLabel = '0% (Propio)';
+    let comisionClass = 'text-emerald-600 font-semibold';
+    if (pct > 0 && tarifaFija > 0) {
+      comisionLabel = `${pct}% + $${tarifaFija.toFixed(2)}/ord`;
+      comisionClass = 'text-slate-600 font-medium';
+    } else if (pct > 0) {
+      comisionLabel = `Pasarela ${pct}%`;
+      comisionClass = 'text-slate-600 font-medium';
+    } else if (tarifaFija > 0) {
+      comisionLabel = `Tarifa plana $${tarifaFija.toFixed(2)}`;
+      comisionClass = 'text-slate-600 font-medium';
+    }
+
+    const activo = c.estado === 'Activo';
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50/50 transition';
+    tr.innerHTML = `
+      <td class="py-3.5 px-5 font-bold text-slate-800">
+        <div class="flex items-center gap-2">
+          <i data-lucide="${c.icon}" class="w-4 h-4 ${c.colorClass}"></i>
+          <span>${escapeHTML(c.nombre)}</span>
+        </div>
+      </td>
+      <td class="py-3.5 px-4">
+        <span class="px-2 py-0.5 rounded-full text-xs font-bold ${activo ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}">${escapeHTML(c.estado)}</span>
+      </td>
+      <td class="py-3.5 px-4 text-center font-semibold text-slate-700">${numOrdenes}</td>
+      <td class="py-3.5 px-4 text-right text-slate-600">$${ticketProm.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="py-3.5 px-4 text-right ${comisionClass}">${comisionLabel}</td>
+      <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$${totalBruto.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="py-3.5 px-4 text-right font-bold text-emerald-600">$${netoEstimado.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (window.lucide) window.lucide.createIcons();
+}
+
+async function sincronizarCanalesUI() {
+  const channelsTable = document.getElementById('channelsTable');
+  if (!channelsTable) return;
+
+  const [ventas, canalesCfg] = await Promise.all([
+    apiObtenerVentas(500),
+    apiObtenerCanalesConfig()
+  ]);
+
+  if (!ventas) {
+    actualizarBadgeEstado(false);
+    const tbody = channelsTable.querySelector('tbody');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-8 text-center text-amber-600 bg-amber-50/40">
+            No se pudieron cargar las ventas desde Supabase. Verifica tu conexión.
+          </td>
+        </tr>
+      `;
+    }
+    return;
+  }
+
+  actualizarBadgeEstado(true);
+  canalesVentasCache = ventas;
+  canalesConfigCache = canalesCfg;
+  renderizarCanalesUI();
+}
+
+function vincularFormulariosCanales() {
+  const configModal = document.getElementById('channelConfigModal');
+  const configForm = document.getElementById('channelConfigForm');
+  const waModal = document.getElementById('whatsappChannelModal');
+  const deliveryModal = document.getElementById('deliveryRatesModal');
+  const deliveryForm = document.getElementById('deliveryRatesForm');
+
+  // Selector de período
+  document.getElementById('channelsPeriodSelect')?.addEventListener('change', renderizarCanalesUI);
+
+  // Modal Configurar Canales
+  if (configModal && configForm) {
+    document.getElementById('btnConfigurarCanales')?.addEventListener('click', () => {
+      canalesConfigCache.forEach(c => {
+        const estEl = document.getElementById(`cfgEstado${c.id}`);
+        const comEl = document.getElementById(`cfgComision${c.id}`);
+        const detEl = document.getElementById(`cfgDetalle${c.id}`);
+        if (estEl) estEl.value = c.estado || 'Activo';
+        if (comEl) comEl.value = Number(c.comision_pct || 0);
+        if (detEl) detEl.value = c.detalle || '';
+      });
+      toggleModalUI(configModal, true);
+    });
+
+    document.getElementById('closeChannelConfigBtn')?.addEventListener('click', () => toggleModalUI(configModal, false));
+    document.getElementById('cancelChannelConfigBtn')?.addEventListener('click', () => toggleModalUI(configModal, false));
+    configModal.addEventListener('click', (e) => {
+      if (e.target === configModal) toggleModalUI(configModal, false);
+    });
+
+    configForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nuevos = canalesConfigCache.map(c => ({
+        ...c,
+        estado: document.getElementById(`cfgEstado${c.id}`)?.value || 'Activo',
+        comision_pct: parseFloat(document.getElementById(`cfgComision${c.id}`)?.value) || 0,
+        detalle: document.getElementById(`cfgDetalle${c.id}`)?.value.trim() || c.detalle
+      }));
+      canalesConfigCache = nuevos;
+      await apiGuardarCanalesConfig(nuevos);
+      toggleModalUI(configModal, false);
+      renderizarCanalesUI();
+    });
+  }
+
+  // Modal WhatsApp Commerce
+  if (waModal) {
+    document.getElementById('btnWhatsappConfig')?.addEventListener('click', async () => {
+      const storeCfg = await apiObtenerConfiguracion();
+      const phoneEl = document.getElementById('waConfiguredPhone');
+      if (phoneEl) phoneEl.textContent = storeCfg.telefono || '+58 412-1234567';
+      toggleModalUI(waModal, true);
+    });
+    document.getElementById('closeWaChannelBtn')?.addEventListener('click', () => toggleModalUI(waModal, false));
+    document.getElementById('closeWaChannelFooterBtn')?.addEventListener('click', () => toggleModalUI(waModal, false));
+    waModal.addEventListener('click', (e) => {
+      if (e.target === waModal) toggleModalUI(waModal, false);
+    });
+    document.getElementById('btnOpenWhatsappTest')?.addEventListener('click', () => {
+      const phone = (document.getElementById('waConfiguredPhone')?.textContent || '').replace(/\D/g, '');
+      const msg = encodeURIComponent(document.getElementById('waGreetingMsg')?.value || '');
+      if (phone) {
+        window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+      } else {
+        mostrarNotificacion('Configura primero un teléfono válido en Cuenta & Comercio.', 'error');
+      }
+    });
+  }
+
+  // Modal Tarifas de Reparto
+  if (deliveryModal && deliveryForm) {
+    const rateInput = document.getElementById('deliveryFlatRateInput');
+    document.getElementById('btnTarifasReparto')?.addEventListener('click', () => {
+      const del = canalesConfigCache.find(c => c.id === 'Delivery');
+      if (rateInput) rateInput.value = Number(del?.tarifa_fija ?? 2.00).toFixed(2);
+      toggleModalUI(deliveryModal, true);
+    });
+    document.getElementById('closeDeliveryModalBtn')?.addEventListener('click', () => toggleModalUI(deliveryModal, false));
+    document.getElementById('cancelDeliveryModalBtn')?.addEventListener('click', () => toggleModalUI(deliveryModal, false));
+    deliveryModal.addEventListener('click', (e) => {
+      if (e.target === deliveryModal) toggleModalUI(deliveryModal, false);
+    });
+    deliveryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nuevaTarifa = parseFloat(rateInput?.value) || 0;
+      canalesConfigCache = canalesConfigCache.map(c => c.id === 'Delivery' ? { ...c, tarifa_fija: nuevaTarifa } : c);
+      await apiGuardarCanalesConfig(canalesConfigCache);
+      toggleModalUI(deliveryModal, false);
+      renderizarCanalesUI();
+    });
+  }
+
+  // Exportar Reporte de Canales
+  document.getElementById('btnExportarCanales')?.addEventListener('click', () => {
+    const headers = ['Canal', 'Estado', 'Ordenes Periodo', 'Ticket Promedio ($)', 'Comision (%)', 'Tarifa Fija ($)', 'Ventas Totales ($)'];
+    const periodo = document.getElementById('channelsPeriodSelect')?.value || 'mes';
+    const ahora = new Date();
+    const hoyStr = ahora.toDateString();
+
+    const ventasPeriodo = canalesVentasCache.filter(v => {
+      if ((v.estado || '').toLowerCase() === 'cancelada') return false;
+      const f = v.created_at ? new Date(v.created_at) : ahora;
+      if (periodo === 'hoy') return f.toDateString() === hoyStr;
+      if (periodo === 'mes') return f.getMonth() === ahora.getMonth() && f.getFullYear() === ahora.getFullYear();
+      return true;
+    });
+
+    const rows = canalesConfigCache.map(c => {
+      const vc = ventasPeriodo.filter(v => (v.canal || 'Local').toLowerCase() === c.id.toLowerCase());
+      const tot = vc.reduce((acc, v) => acc + (Number(v.total) || 0), 0);
+      const tick = vc.length > 0 ? tot / vc.length : 0;
+      return [c.nombre, c.estado, vc.length, tick.toFixed(2), Number(c.comision_pct || 0).toFixed(2), Number(c.tarifa_fija || 0).toFixed(2), tot.toFixed(2)];
+    });
+
+    descargarCSV(`reporte_canales_${periodo}_bg3.csv`, headers, rows);
+    mostrarNotificacion('Reporte comparativo de canales exportado en CSV.', 'success');
+  });
+}
+
 // Helpers de formato y seguridad
 function escapeHTML(str) {
   if (!str) return '';
@@ -3788,6 +4123,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('recipesTable')) {
     sincronizarRecetasUI();
     vincularFormulariosRecetas();
+  }
+
+  // Si estamos en la pantalla de canales de venta (canales-ventas.html)
+  if (document.getElementById('channelsTable')) {
+    sincronizarCanalesUI();
+    vincularFormulariosCanales();
   }
 
   // Si estamos en la pantalla de ventas

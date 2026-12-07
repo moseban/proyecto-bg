@@ -180,10 +180,16 @@
     <main class="flex-1 p-4 md:p-8 overflow-y-auto max-w-[1400px] mx-auto w-full">
 
       <!-- Título de sección -->
-      <div class="flex items-center gap-3 mb-6">
-        <div class="flex items-center gap-2">
-          <i data-lucide="share-2" class="w-5 h-5 text-slate-700"></i>
-          <h1 class="text-base md:text-lg font-extrabold text-slate-800 tracking-wider uppercase">CANALES DE VENTAS & INTEGRACIONES</h1>
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="share-2" class="w-5 h-5 text-slate-700"></i>
+            <h1 class="text-base md:text-lg font-extrabold text-slate-800 tracking-wider uppercase">CANALES DE VENTAS & INTEGRACIONES</h1>
+          </div>
+          <div id="dbStatusBadge" class="bg-emerald-50 text-emerald-700 font-semibold text-xs py-1.5 px-3 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Conectando a Supabase...</span>
+          </div>
         </div>
         <a href="#" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7036ee] hover:underline bg-purple-50 px-2.5 py-1 rounded-full border border-purple-100">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
@@ -193,22 +199,22 @@
 
       <!-- Fila 1: Botones de Acción -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
-        <button class="w-full bg-[#7036ee] hover:bg-[#5f2ad3] text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98]">
-          <i data-lucide="plus-circle" class="w-4 h-4"></i>
-          <span>Vincular Nuevo Canal</span>
+        <button id="btnConfigurarCanales" class="w-full bg-[#7036ee] hover:bg-[#5f2ad3] text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98] cursor-pointer">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          <span>Configurar Canales</span>
         </button>
 
-        <button class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98]">
+        <button id="btnWhatsappConfig" class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="message-circle" class="w-4 h-4"></i>
           <span>Bot de WhatsApp</span>
         </button>
 
-        <button class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98]">
+        <button id="btnTarifasReparto" class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="bike" class="w-4 h-4"></i>
           <span>Tarifas de Reparto</span>
         </button>
 
-        <button id="downloadReportBtn" class="btn-coral-gradient w-full text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98]">
+        <button id="btnExportarCanales" class="btn-coral-gradient w-full text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
           <span>Reporte de Canales</span>
         </button>
@@ -224,19 +230,19 @@
               <div class="w-10 h-10 rounded-xl bg-purple-100 text-[#7036ee] flex items-center justify-center">
                 <i data-lucide="store" class="w-5 h-5"></i>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
+              <span id="statusBadgeLocal" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
             </div>
             <h3 class="text-base font-bold text-slate-800">Local / Mostrador</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Venta presencial directa</p>
+            <p id="detailLocal" class="text-xs text-slate-400 mt-0.5">Venta presencial directa</p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100">
             <div class="flex justify-between items-center text-xs text-slate-500 mb-1">
               <span>Órdenes hoy:</span>
-              <span class="font-bold text-slate-800">28 pedidos</span>
+              <span id="ordersTodayLocal" class="font-bold text-slate-800">0 pedidos</span>
             </div>
             <div class="flex justify-between items-center text-xs text-slate-500">
-              <span>Facturado:</span>
-              <span class="font-extrabold text-[#7036ee] text-sm">$815.00</span>
+              <span>Facturado hoy:</span>
+              <span id="revenueTodayLocal" class="font-extrabold text-[#7036ee] text-sm">$0.00</span>
             </div>
           </div>
         </div>
@@ -248,19 +254,19 @@
               <div class="w-10 h-10 rounded-xl bg-orange-100 text-coral-500 flex items-center justify-center">
                 <i data-lucide="bike" class="w-5 h-5 text-[#ff7657]"></i>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
+              <span id="statusBadgeDelivery" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
             </div>
             <h3 class="text-base font-bold text-slate-800">Delivery Propio</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Flota y repartidores propios</p>
+            <p id="detailDelivery" class="text-xs text-slate-400 mt-0.5">Flota y repartidores propios</p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100 pl-2">
             <div class="flex justify-between items-center text-xs text-slate-500 mb-1">
               <span>Órdenes hoy:</span>
-              <span class="font-bold text-slate-800">14 pedidos</span>
+              <span id="ordersTodayDelivery" class="font-bold text-slate-800">0 pedidos</span>
             </div>
             <div class="flex justify-between items-center text-xs text-slate-500">
-              <span>Facturado:</span>
-              <span class="font-extrabold text-coral-500 text-sm">$350.80</span>
+              <span>Facturado hoy:</span>
+              <span id="revenueTodayDelivery" class="font-extrabold text-coral-500 text-sm">$0.00</span>
             </div>
           </div>
         </div>
@@ -272,19 +278,19 @@
               <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
                 <i data-lucide="message-square" class="w-5 h-5"></i>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Conectado</span>
+              <span id="statusBadgeWhatsApp" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
             </div>
             <h3 class="text-base font-bold text-slate-800">WhatsApp Commerce</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Catálogo y pedidos por chat</p>
+            <p id="detailWhatsApp" class="text-xs text-slate-400 mt-0.5">Catálogo y pedidos por chat</p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100">
             <div class="flex justify-between items-center text-xs text-slate-500 mb-1">
               <span>Órdenes hoy:</span>
-              <span class="font-bold text-slate-800">6 pedidos</span>
+              <span id="ordersTodayWhatsApp" class="font-bold text-slate-800">0 pedidos</span>
             </div>
             <div class="flex justify-between items-center text-xs text-slate-500">
-              <span>Facturado:</span>
-              <span class="font-extrabold text-slate-800 text-sm">$80.00</span>
+              <span>Facturado hoy:</span>
+              <span id="revenueTodayWhatsApp" class="font-extrabold text-slate-800 text-sm">$0.00</span>
             </div>
           </div>
         </div>
@@ -296,19 +302,19 @@
               <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
                 <i data-lucide="globe" class="w-5 h-5"></i>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Online</span>
+              <span id="statusBadgeWeb" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span>
             </div>
             <h3 class="text-base font-bold text-slate-800">Tienda Web / QR</h3>
-            <p class="text-xs text-slate-400 mt-0.5">gabrielshop.bg.site</p>
+            <p id="detailWeb" class="text-xs text-slate-400 mt-0.5">autorepuestosbg3.bg.site</p>
           </div>
           <div class="mt-4 pt-3 border-t border-slate-100">
             <div class="flex justify-between items-center text-xs text-slate-500 mb-1">
               <span>Órdenes hoy:</span>
-              <span class="font-bold text-slate-800">4 pedidos</span>
+              <span id="ordersTodayWeb" class="font-bold text-slate-800">0 pedidos</span>
             </div>
             <div class="flex justify-between items-center text-xs text-slate-500">
-              <span>Facturado:</span>
-              <span class="font-extrabold text-slate-800 text-sm">$120.00</span>
+              <span>Facturado hoy:</span>
+              <span id="revenueTodayWeb" class="font-extrabold text-slate-800 text-sm">$0.00</span>
             </div>
           </div>
         </div>
@@ -317,64 +323,40 @@
 
       <!-- Fila 3: Tabla Comparativa de Rendimiento por Canal -->
       <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden mb-12">
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-800">Desempeño y Margen por Canal</h2>
-            <p class="text-xs text-slate-400">Comparativa de ventas, costos de comisión y ticket promedio</p>
+            <p class="text-xs text-slate-400">Comparativa real de ventas en Supabase, comisiones y ticket promedio</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="channelsPeriodSelect" class="text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee]">
+              <option value="mes">Este Mes</option>
+              <option value="hoy">Solo Hoy</option>
+              <option value="todo">Histórico Total</option>
+            </select>
           </div>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs md:text-sm">
+          <table id="channelsTable" class="w-full text-left border-collapse text-xs md:text-sm">
             <thead>
               <tr class="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-semibold text-xs">
                 <th class="py-3 px-5">Canal</th>
                 <th class="py-3 px-4">Estado</th>
-                <th class="py-3 px-4 text-center">Órdenes (Mes)</th>
+                <th class="py-3 px-4 text-center">Órdenes</th>
                 <th class="py-3 px-4 text-right">Ticket Promedio</th>
-                <th class="py-3 px-4 text-right">Comisión Aplicada</th>
+                <th class="py-3 px-4 text-right">Comisión / Tarifa</th>
                 <th class="py-3 px-4 text-right">Ventas Totales ($)</th>
+                <th class="py-3 px-4 text-right">Neto Estimado ($)</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800 flex items-center gap-2">
-                  <i data-lucide="store" class="w-4 h-4 text-[#7036ee]"></i> Local Físico
+              <tr>
+                <td colspan="7" class="py-10 text-center text-slate-400">
+                  <div class="flex items-center justify-center gap-2">
+                    <div class="w-5 h-5 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span>Calculando métricas por canal desde Supabase...</span>
+                  </div>
                 </td>
-                <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span></td>
-                <td class="py-3.5 px-4 text-center">420</td>
-                <td class="py-3.5 px-4 text-right">$14.50</td>
-                <td class="py-3.5 px-4 text-right text-emerald-600 font-semibold">0% (Propio)</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$6,090.00</td>
-              </tr>
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800 flex items-center gap-2">
-                  <i data-lucide="bike" class="w-4 h-4 text-coral-500"></i> Delivery Reparto
-                </td>
-                <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span></td>
-                <td class="py-3.5 px-4 text-center">210</td>
-                <td class="py-3.5 px-4 text-right">$18.20</td>
-                <td class="py-3.5 px-4 text-right text-slate-500 font-medium">Tarifa plana $2</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-slate-900">$3,822.00</td>
-              </tr>
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800 flex items-center gap-2">
-                  <i data-lucide="message-square" class="w-4 h-4 text-emerald-500"></i> WhatsApp Chat
-                </td>
-                <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span></td>
-                <td class="py-3.5 px-4 text-center">95</td>
-                <td class="py-3.5 px-4 text-right">$16.00</td>
-                <td class="py-3.5 px-4 text-right text-emerald-600 font-semibold">0%</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-slate-900">$1,520.00</td>
-              </tr>
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800 flex items-center gap-2">
-                  <i data-lucide="globe" class="w-4 h-4 text-blue-500"></i> Tienda Web E-commerce
-                </td>
-                <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">Activo</span></td>
-                <td class="py-3.5 px-4 text-center">60</td>
-                <td class="py-3.5 px-4 text-right">$22.00</td>
-                <td class="py-3.5 px-4 text-right text-slate-500 font-medium">Pasarela 2.5%</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-slate-900">$1,320.00</td>
               </tr>
             </tbody>
           </table>
@@ -389,6 +371,273 @@
     <i data-lucide="message-square" class="w-5 h-5"></i>
   </button>
 
+  <!-- ==================== MODAL: CONFIGURAR CANALES ==================== -->
+  <div id="channelConfigModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-lg p-6 transform scale-95 opacity-0 transition-all duration-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-[#7036ee] flex items-center justify-center">
+            <i data-lucide="sliders" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Configuración de Canales de Venta</h3>
+        </div>
+        <button id="closeChannelConfigBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="channelConfigForm" class="mt-4 space-y-4 text-xs">
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800 text-sm">Local / Mostrador</span>
+            <select id="cfgEstadoLocal" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-slate-500 block mb-1">Comisión (%)</label>
+              <input type="number" step="0.1" min="0" id="cfgComisionLocal" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+            <div>
+              <label class="text-slate-500 block mb-1">Descripción</label>
+              <input type="text" id="cfgDetalleLocal" value="Venta presencial directa" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800 text-sm">Delivery Propio</span>
+            <select id="cfgEstadoDelivery" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-slate-500 block mb-1">Comisión (%)</label>
+              <input type="number" step="0.1" min="0" id="cfgComisionDelivery" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+            <div>
+              <label class="text-slate-500 block mb-1">Descripción</label>
+              <input type="text" id="cfgDetalleDelivery" value="Flota y repartidores propios" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800 text-sm">WhatsApp Commerce</span>
+            <select id="cfgEstadoWhatsApp" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-slate-500 block mb-1">Comisión (%)</label>
+              <input type="number" step="0.1" min="0" id="cfgComisionWhatsApp" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+            <div>
+              <label class="text-slate-500 block mb-1">Descripción</label>
+              <input type="text" id="cfgDetalleWhatsApp" value="Catálogo y pedidos por chat" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800 text-sm">Tienda Web / QR</span>
+            <select id="cfgEstadoWeb" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold">
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-slate-500 block mb-1">Comisión Pasarela (%)</label>
+              <input type="number" step="0.1" min="0" id="cfgComisionWeb" value="2.5" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+            <div>
+              <label class="text-slate-500 block mb-1">Enlace / Sitio Web</label>
+              <input type="text" id="cfgDetalleWeb" value="autorepuestosbg3.bg.site" class="w-full px-3 py-2 rounded-lg border border-slate-200">
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelChannelConfigBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl shadow-md transition cursor-pointer">Guardar Canales</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BOT DE WHATSAPP ==================== -->
+  <div id="whatsappChannelModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Enlace Directo WhatsApp Commerce</h3>
+        </div>
+        <button id="closeWaChannelBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4 text-xs">
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5">
+          <p class="font-bold text-emerald-800">Número de atención vinculado:</p>
+          <p id="waConfiguredPhone" class="text-sm font-black text-emerald-700 mt-0.5">+58 412-1234567</p>
+          <p class="text-[11px] text-emerald-600 mt-1">Se obtiene automáticamente de tu Configuración de Cuenta & Comercio.</p>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1" for="waGreetingMsg">Mensaje automático para clientes</label>
+          <textarea id="waGreetingMsg" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/40">Hola Auto Repuestos BG III C.A., quiero consultar disponibilidad y precio de un repuesto.</textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="closeWaChannelFooterBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cerrar</button>
+          <button type="button" id="btnOpenWhatsappTest" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>Probar Enlace</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TARIFAS DE REPARTO ==================== -->
+  <div id="deliveryRatesModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-orange-100 text-[#ff7657] flex items-center justify-center">
+            <i data-lucide="bike" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Tarifa Plana de Delivery</h3>
+        </div>
+        <button id="closeDeliveryModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="deliveryRatesForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="deliveryFlatRateInput">Costo fijo por envío Delivery ($)</label>
+          <input type="number" step="0.01" min="0" id="deliveryFlatRateInput" value="2.00" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 font-bold">
+          <p class="text-[11px] text-slate-400 mt-1">Se descontará por cada orden de Delivery para calcular el neto estimado del canal.</p>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelDeliveryModalBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl shadow-md transition cursor-pointer">Guardar Tarifa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NUEVA VENTA ==================== -->
+  <div id="newSaleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-[#7036ee] flex items-center justify-center">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Registrar Nueva Venta</h3>
+        </div>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="newSaleForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleClient">Cliente</label>
+          <input type="text" id="saleClient" required value="Consumidor Final" placeholder="Nombre del cliente o razón social" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleProductSelect">Producto / Servicio</label>
+          <select id="saleProductSelect" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+            <option value="">Cargando productos de Supabase...</option>
+          </select>
+          <p id="productStockBadge" class="text-[11px] text-slate-500 mt-1"></p>
+
+          <div id="customProductContainer" class="hidden mt-2">
+            <input type="text" id="saleProduct" placeholder="Escribe el nombre del ítem manual..." class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleQuantity">Cantidad</label>
+            <input type="number" id="saleQuantity" min="1" value="1" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="salePrice">Precio Unitario ($)</label>
+            <input type="number" step="0.01" id="salePrice" placeholder="0.00" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleChannel">Canal de Venta</label>
+            <select id="saleChannel" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+              <option value="Local">Local</option>
+              <option value="Delivery">Delivery</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Web">Web</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="salePaymentMethod">Método de Pago</label>
+            <select id="salePaymentMethod" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+              <option value="Efectivo">Efectivo ($ / Bs.)</option>
+              <option value="Pago Móvil">Pago Móvil</option>
+              <option value="Transferencia">Transferencia bancaria</option>
+              <option value="Zelle">Zelle / PayPal</option>
+              <option value="Tarjeta / POS">Tarjeta / POS</option>
+              <option value="Crédito">Crédito (Por cobrar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleStatus">Estado de la Orden</label>
+          <select id="saleStatus" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+            <option value="completada">Completada (Pagada y Despachada)</option>
+            <option value="pendiente">Pendiente (Por cobrar / Entregar)</option>
+          </select>
+        </div>
+
+        <!-- Previsualización de Total -->
+        <div class="bg-purple-50/70 border border-purple-100 rounded-xl p-3 flex items-center justify-between">
+          <span class="text-xs font-semibold text-purple-700">Total de la Orden:</span>
+          <span id="saleTotalPreview" class="text-lg font-black text-[#7036ee]">$0.00</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl shadow-md shadow-purple-500/25 transition">
+            Guardar Venta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
