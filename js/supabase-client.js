@@ -2686,6 +2686,1058 @@ ${config.pie_factura}
 }
 
 // Helpers generales
+function mostrarNotificacion(mensaje, tipo = 'success') {
+  if (typeof window.showToast === 'function') {
+    window.showToast(mensaje, tipo);
+    return;
+  }
+  console.log(`[${tipo.toUpperCase()}] ${mensaje}`);
+}
+
+function toggleModalUI(modalEl, abrir) {
+  if (!modalEl) return;
+  const content = modalEl.querySelector('.modal-content-box');
+  if (abrir) {
+    modalEl.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      if (content) {
+        content.classList.remove('scale-95', 'opacity-0');
+        content.classList.add('scale-100', 'opacity-100');
+      }
+    });
+  } else {
+    if (content) {
+      content.classList.add('scale-95', 'opacity-0');
+      content.classList.remove('scale-100', 'opacity-100');
+    }
+    setTimeout(() => modalEl.classList.add('hidden'), 180);
+  }
+}
+
+function descargarCSV(filename, headers, rows) {
+  const escaparCelda = (val) => {
+    const str = String(val ?? '').replace(/"/g, '""');
+    return `"${str}"`;
+  };
+  const csvLines = [headers.map(escaparCelda).join(',')];
+  rows.forEach(r => csvLines.push(r.map(escaparCelda).join(',')));
+  const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// MÓDULO: REGISTROS DE INVENTARIO & KARDEX (registros-inventario.html)
+// ============================================================================
+
+let kardexMovimientosCache = [];
+let kardexProductosCache = [];
+
+/**
+ * Obtener movimientos del Kardex con datos del producto relacionado
+ */
+async function apiObtenerMovimientos(limite = 250) {
+  if (!window.supabaseClient) return null;
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('movimientos_inventario')
+      .select('*, productos(id, sku, nombre, precio_costo, stock_actual, unidad_medida)')
+      .order('fecha', { ascending: false })
+      .limit(limite);
+
+    if (error) {
+      console.error('Error al cargar movimientos_inventario:', error.message);
+      return null;
+    }
+    return data || [];
+  } catch (err) {
+    console.error('Fallo en apiObtenerMovimientos:', err);
+    return null;
+  }
+}
+
+/**
+ * Calcular saldos históricos por producto caminando hacia atrás desde stock_actual
+ */
+function calcularSaldosKardex(movimientos, productos) {
+  const stockPorProd = {};
+  (productos || []).forEach(p => {
+    stockPorProd[p.id] = Number(p.stock_actual) || 0;
+  });
+
+  return movimientos.map((m, idx) => {
+    const pid = m.producto_id;
+    const prod = m.productos || {};
+    const cant = Number(m.cantidad) || 0;
+    const saldoFinal = pid && Object.prototype.hasOwnProperty.call(stockPorProd, pid)
+      ? stockPorProd[pid]
+      : (Number(prod.stock_actual) || 0);
+
+    let anterior = saldoFinal;
+    if (m.tipo === 'ingreso') {
+      anterior = Math.max(0, saldoFinal - cant);
+      if (pid && Object.prototype.hasOwnProperty.call(stockPorProd, pid)) {
+        stockPorProd[pid] = anterior;
+      }
+    } else if (m.tipo === 'salida') {
+      anterior = saldoFinal + cant;
+      if (pid && Object.prototype.hasOwnProperty.call(stockPorProd, pid)) {
+        stockPorProd[pid] = anterior;
+      }
+    } else {
+      anterior = null; // Ajuste directo de conteo físico
+    }
+
+    return {
+      ...m,
+      folio: `#MOV-${String(movimientos.length - idx).padStart(3, '0')}`,
+      anteriorCalculado: anterior,
+      saldoFinalCalculado: saldoFinal
+    };
+  });
+}
+
+function renderizarTablaKardex() {
+  const kardexTable = document.getElementById('kardexTable');
+  if (!kardexTable) return;
+  const tbody = kardexTable.querySelector('tbody');
+  if (!tbody) return;
+
+  const filterType = document.getElementById('kardexFilterType')?.value || 'todos';
+  const searchQuery = (document.getElementById('kardexSearchInput')?.value || '').trim().toLowerCase();
+
+  const filtrados = kardexMovimientosCache.filter(m => {
+    if (filterType !== 'todos' && m.tipo !== filterType) return false;
+    if (searchQuery) {
+      const nombreProd = (m.productos?.nombre || '').toLowerCase();
+      const skuProd = (m.productos?.sku || '').toLowerCase();
+      const motivo = (m.motivo || '').toLowerCase();
+      const usuario = (m.usuario || '').toLowerCase();
+      if (!nombreProd.includes(searchQuery) && !skuProd.includes(searchQuery) && !motivo.includes(searchQuery) && !usuario.includes(searchQuery)) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  if (filtrados.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="py-10 text-center text-slate-400">
+          ${kardexMovimientosCache.length === 0
+            ? 'No hay movimientos registrados aún en el Kardex. Registra una entrada por compra, salida o venta.'
+            : 'No se encontraron movimientos que coincidan con el filtro aplicado.'}
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = '';
+  filtrados.forEach(m => {
+    const prodNombre = m.productos?.nombre || 'Producto eliminado';
+    const unidad = m.productos?.unidad_medida || 'Und.';
+    const cant = Number(m.cantidad) || 0;
+
+    let badgeClass = 'bg-slate-100 text-slate-600';
+    let cantHtml = `${cant} ${escapeHTML(unidad)}`;
+    let tipoLabel = escapeHTML(m.motivo || m.tipo);
+
+    if (m.tipo === 'ingreso') {
+      badgeClass = 'bg-emerald-50 text-emerald-600';
+      cantHtml = `<span class="text-emerald-600 font-bold">+${cant} ${escapeHTML(unidad)}</span>`;
+      if (!m.motivo) tipoLabel = 'Compra / Ingreso';
+    } else if (m.tipo === 'salida') {
+      const esVenta = (m.motivo || '').toLowerCase().includes('venta');
+      badgeClass = esVenta ? 'bg-purple-50 text-[#7036ee]' : 'bg-rose-50 text-rose-600';
+      cantHtml = `<span class="text-rose-500 font-bold">-${cant} ${escapeHTML(unidad)}</span>`;
+      if (!m.motivo) tipoLabel = 'Salida / Merma';
+    } else if (m.tipo === 'ajuste') {
+      badgeClass = 'bg-amber-50 text-amber-700';
+      cantHtml = `<span class="text-amber-600 font-bold">= ${cant} ${escapeHTML(unidad)}</span>`;
+      if (!m.motivo) tipoLabel = 'Ajuste Conteo Físico';
+    }
+
+    const anteriorTexto = m.anteriorCalculado === null
+      ? '<span class="text-slate-400 italic">Conteo</span>'
+      : `${m.anteriorCalculado} ${escapeHTML(unidad)}`;
+
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50/50 transition';
+    tr.innerHTML = `
+      <td class="py-3.5 px-5 font-bold text-[#7036ee]">${escapeHTML(m.folio)}</td>
+      <td class="py-3.5 px-4 text-slate-500 whitespace-nowrap">${formatearFechaHora(m.fecha)}</td>
+      <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHTML(prodNombre)}</td>
+      <td class="py-3.5 px-4 text-center">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${tipoLabel}</span>
+      </td>
+      <td class="py-3.5 px-4 text-right text-slate-500">${anteriorTexto}</td>
+      <td class="py-3.5 px-4 text-right">${cantHtml}</td>
+      <td class="py-3.5 px-4 text-right font-extrabold text-slate-900">${m.saldoFinalCalculado} ${escapeHTML(unidad)}</td>
+      <td class="py-3.5 px-4 text-slate-600">${escapeHTML(m.usuario || 'Gabriel Admin')}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+/**
+ * Sincronizar UI de registros-inventario.html con Supabase
+ */
+async function sincronizarKardexUI() {
+  const kardexTable = document.getElementById('kardexTable');
+  if (!kardexTable) return;
+
+  const [movimientos, productos] = await Promise.all([
+    apiObtenerMovimientos(250),
+    apiObtenerProductos()
+  ]);
+
+  if (!movimientos || !productos) {
+    actualizarBadgeEstado(false);
+    const tbody = kardexTable.querySelector('tbody');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="py-8 text-center text-amber-600 bg-amber-50/40">
+            No se pudo conectar con los movimientos en Supabase. Verifica tu conexión.
+          </td>
+        </tr>
+      `;
+    }
+    return;
+  }
+
+  actualizarBadgeEstado(true);
+  kardexProductosCache = productos;
+  kardexMovimientosCache = calcularSaldosKardex(movimientos, productos);
+
+  // Calcular KPIs del mes actual
+  const ahora = new Date();
+  const mesActual = ahora.getMonth();
+  const anioActual = ahora.getFullYear();
+
+  let entradasMes = 0;
+  let valorEntradasMes = 0;
+  let salidasVentasMes = 0;
+  let salidasMermaMes = 0;
+
+  kardexMovimientosCache.forEach(m => {
+    const fechaMov = m.fecha ? new Date(m.fecha) : ahora;
+    const esMesActual = fechaMov.getMonth() === mesActual && fechaMov.getFullYear() === anioActual;
+    if (!esMesActual) return;
+
+    const cant = Number(m.cantidad) || 0;
+    const costo = Number(m.productos?.precio_costo) || 0;
+
+    if (m.tipo === 'ingreso') {
+      entradasMes += cant;
+      valorEntradasMes += cant * costo;
+    } else if (m.tipo === 'salida') {
+      const mot = (m.motivo || '').toLowerCase();
+      if (mot.includes('venta')) {
+        salidasVentasMes += cant;
+      } else {
+        salidasMermaMes += cant;
+      }
+    }
+  });
+
+  const stockTotalActual = productos.reduce((acc, p) => acc + (Number(p.stock_actual) || 0), 0);
+  const pctMerma = stockTotalActual > 0 ? ((salidasMermaMes / (stockTotalActual + salidasMermaMes)) * 100) : 0;
+
+  const elEntries = document.getElementById('kardexEntriesKpi');
+  const elEntriesVal = document.getElementById('kardexEntriesValueKpi');
+  const elSalesOut = document.getElementById('kardexSalesOutKpi');
+  const elWaste = document.getElementById('kardexWasteKpi');
+  const elWasteRate = document.getElementById('kardexWasteRateKpi');
+  const elRotation = document.getElementById('kardexRotationKpi');
+  const elProdActive = document.getElementById('kardexProductsActiveKpi');
+
+  if (elEntries) elEntries.textContent = `+${entradasMes} Unidades`;
+  if (elEntriesVal) elEntriesVal.textContent = `Valor compras: $${valorEntradasMes.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (elSalesOut) elSalesOut.textContent = `-${salidasVentasMes} Unidades`;
+  if (elWaste) elWaste.textContent = `${salidasMermaMes} Unidades`;
+  if (elWasteRate) elWasteRate.textContent = `${pctMerma.toFixed(1)}% del stock total`;
+  if (elRotation) elRotation.textContent = String(kardexMovimientosCache.length);
+  if (elProdActive) elProdActive.textContent = `${productos.length} repuesto${productos.length !== 1 ? 's' : ''} monitoreados`;
+
+  renderizarTablaKardex();
+}
+
+function vincularFormulariosKardex() {
+  const modal = document.getElementById('kardexMovementModal');
+  const form = document.getElementById('kardexMovementForm');
+  if (!modal || !form) return;
+
+  const tipoSelect = document.getElementById('kardexTipoSelect');
+  const prodSelect = document.getElementById('kardexProductoSelect');
+  const cantInput = document.getElementById('kardexCantidadInput');
+  const cantLabel = document.getElementById('kardexCantidadLabel');
+  const motivoInput = document.getElementById('kardexMotivoInput');
+  const stockBadge = document.getElementById('kardexStockActualBadge');
+  const stockPreview = document.getElementById('kardexStockPreview');
+  const modalTitle = document.getElementById('kardexModalTitle');
+
+  function actualizarPreviewStock() {
+    const opt = prodSelect.options[prodSelect.selectedIndex];
+    const stockActual = opt && opt.value ? Number(opt.getAttribute('data-stock')) || 0 : null;
+    const unidad = opt && opt.value ? (opt.getAttribute('data-unidad') || 'Und.') : 'Und.';
+    const tipo = tipoSelect.value;
+    const cant = Number(cantInput.value) || 0;
+
+    if (cantLabel) {
+      cantLabel.textContent = tipo === 'ajuste' ? 'Stock Físico Contado *' : 'Cantidad *';
+    }
+
+    if (stockActual === null) {
+      if (stockBadge) stockBadge.textContent = '';
+      if (stockPreview) stockPreview.textContent = '--';
+      return;
+    }
+
+    if (stockBadge) stockBadge.textContent = `Stock actual en sistema: ${stockActual} ${unidad}`;
+
+    let resultante = stockActual;
+    if (tipo === 'ingreso') resultante = stockActual + cant;
+    else if (tipo === 'salida') resultante = Math.max(0, stockActual - cant);
+    else if (tipo === 'ajuste') resultante = Math.max(0, cant);
+
+    if (stockPreview) stockPreview.textContent = `${resultante} ${unidad}`;
+  }
+
+  async function abrirModalMovimiento(tipoInicial) {
+    const productos = kardexProductosCache.length > 0 ? kardexProductosCache : (await apiObtenerProductos() || []);
+    prodSelect.innerHTML = '<option value="">-- Selecciona un producto / repuesto --</option>';
+    productos.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.setAttribute('data-stock', p.stock_actual);
+      opt.setAttribute('data-unidad', p.unidad_medida || 'Und.');
+      opt.textContent = `${p.nombre} (${p.sku}) - Stock: ${p.stock_actual}`;
+      prodSelect.appendChild(opt);
+    });
+
+    tipoSelect.value = tipoInicial || 'ingreso';
+    cantInput.value = tipoInicial === 'ajuste' ? '0' : '1';
+    motivoInput.value = tipoInicial === 'ingreso'
+      ? 'Compra a proveedor'
+      : tipoInicial === 'salida'
+        ? 'Merma / Uso en taller'
+        : 'Ajuste conteo físico';
+
+    const titulos = {
+      ingreso: 'Registrar Entrada por Compra',
+      salida: 'Registrar Salida por Merma / Uso',
+      ajuste: 'Registrar Ajuste de Conteo Físico'
+    };
+    if (modalTitle) modalTitle.textContent = titulos[tipoSelect.value] || 'Registrar Movimiento de Kardex';
+
+    actualizarPreviewStock();
+    toggleModalUI(modal, true);
+  }
+
+  document.getElementById('btnKardexIngreso')?.addEventListener('click', () => abrirModalMovimiento('ingreso'));
+  document.getElementById('btnKardexSalida')?.addEventListener('click', () => abrirModalMovimiento('salida'));
+  document.getElementById('btnKardexAjuste')?.addEventListener('click', () => abrirModalMovimiento('ajuste'));
+  document.getElementById('closeKardexModalBtn')?.addEventListener('click', () => toggleModalUI(modal, false));
+  document.getElementById('cancelKardexModalBtn')?.addEventListener('click', () => toggleModalUI(modal, false));
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) toggleModalUI(modal, false);
+  });
+
+  tipoSelect.addEventListener('change', actualizarPreviewStock);
+  prodSelect.addEventListener('change', actualizarPreviewStock);
+  cantInput.addEventListener('input', actualizarPreviewStock);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const productoId = prodSelect.value;
+    const tipo = tipoSelect.value;
+    const cantidad = parseInt(cantInput.value, 10);
+    const motivo = motivoInput.value.trim();
+
+    if (!productoId || isNaN(cantidad) || cantidad < 0 || (tipo !== 'ajuste' && cantidad <= 0)) {
+      mostrarNotificacion('Selecciona un producto y una cantidad válida.', 'error');
+      return;
+    }
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Guardando...';
+    }
+
+    const usuario = JSON.parse(localStorage.getItem('bg_auth_user') || '{}').nombre || 'Gabriel Admin';
+    const actualizado = await apiRegistrarMovimiento({ productoId, tipo, cantidad, motivo, usuario });
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+
+    if (actualizado) {
+      mostrarNotificacion(`Movimiento registrado. Nuevo stock: ${actualizado.stock_actual}`, 'success');
+      toggleModalUI(modal, false);
+      form.reset();
+      await sincronizarKardexUI();
+    } else {
+      mostrarNotificacion('No se pudo registrar el movimiento en Supabase.', 'error');
+    }
+  });
+
+  document.getElementById('kardexFilterType')?.addEventListener('change', renderizarTablaKardex);
+  document.getElementById('kardexSearchInput')?.addEventListener('input', renderizarTablaKardex);
+
+  document.getElementById('btnExportarKardex')?.addEventListener('click', () => {
+    if (kardexMovimientosCache.length === 0) {
+      mostrarNotificacion('No hay movimientos para exportar.', 'info');
+      return;
+    }
+    const headers = ['Folio', 'Fecha', 'SKU', 'Producto', 'Tipo', 'Motivo', 'Anterior', 'Movimiento', 'Saldo Final', 'Responsable'];
+    const rows = kardexMovimientosCache.map(m => [
+      m.folio,
+      m.fecha ? new Date(m.fecha).toLocaleString() : '',
+      m.productos?.sku || '',
+      m.productos?.nombre || '',
+      m.tipo,
+      m.motivo || '',
+      m.anteriorCalculado === null ? 'Ajuste' : m.anteriorCalculado,
+      m.tipo === 'ingreso' ? `+${m.cantidad}` : m.tipo === 'salida' ? `-${m.cantidad}` : `=${m.cantidad}`,
+      m.saldoFinalCalculado,
+      m.usuario || 'Gabriel Admin'
+    ]);
+    descargarCSV('kardex_auto_repuestos_bg3.csv', headers, rows);
+    mostrarNotificacion('Kardex exportado en CSV / Excel.', 'success');
+  });
+}
+
+// ============================================================================
+// MÓDULO: RECETAS, COMBOS & PRODUCCIÓN (recetas-combos.html)
+// ============================================================================
+
+let recetasCache = [];
+let recetasProductosCache = [];
+let ingredientesDraft = []; // [{ producto_id, nombre, precio_costo, unidad_medida, cantidad }]
+
+async function apiObtenerRecetas() {
+  if (!window.supabaseClient) return { ok: false, data: [] };
+  try {
+    const { data, error } = await window.supabaseClient
+      .from('recetas')
+      .select('*, receta_ingredientes(id, producto_id, cantidad, productos(id, sku, nombre, precio_costo, stock_actual, unidad_medida))')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error al cargar recetas:', error.message);
+      const missing = error.code === '42P01' || (error.message || '').includes('does not exist') || (error.message || '').includes('schema cache');
+      return { ok: false, tableMissing: missing, error: error.message, data: [] };
+    }
+    return { ok: true, data: data || [] };
+  } catch (err) {
+    console.error('Fallo en apiObtenerRecetas:', err);
+    return { ok: false, data: [] };
+  }
+}
+
+async function apiGuardarReceta({ id, nombre, descripcion, precio_venta, ingredientes }) {
+  if (!window.supabaseClient) {
+    mostrarNotificacion('Error: Base de datos no conectada', 'error');
+    return null;
+  }
+  const costoInsumos = ingredientes.reduce((acc, ing) => acc + (Number(ing.precio_costo) || 0) * (Number(ing.cantidad) || 0), 0);
+
+  try {
+    let recetaId = id;
+    if (recetaId) {
+      const { error: errUpd } = await window.supabaseClient
+        .from('recetas')
+        .update({
+          nombre,
+          descripcion,
+          costo_insumos: Number(costoInsumos.toFixed(2)),
+          precio_venta: Number(precio_venta.toFixed(2))
+        })
+        .eq('id', recetaId);
+      if (errUpd) throw errUpd;
+
+      await window.supabaseClient.from('receta_ingredientes').delete().eq('receta_id', recetaId);
+    } else {
+      const { data: insReceta, error: errIns } = await window.supabaseClient
+        .from('recetas')
+        .insert([{
+          nombre,
+          descripcion,
+          costo_insumos: Number(costoInsumos.toFixed(2)),
+          precio_venta: Number(precio_venta.toFixed(2)),
+          fabricados_mes: 0
+        }])
+        .select()
+        .single();
+      if (errIns) throw errIns;
+      recetaId = insReceta.id;
+    }
+
+    if (ingredientes.length > 0) {
+      const detalleRows = ingredientes.map(ing => ({
+        receta_id: recetaId,
+        producto_id: ing.producto_id,
+        cantidad: Number(ing.cantidad) || 1
+      }));
+      const { error: errDet } = await window.supabaseClient
+        .from('receta_ingredientes')
+        .insert(detalleRows);
+      if (errDet) throw errDet;
+    }
+
+    mostrarNotificacion(id ? '¡Combo / receta actualizado con éxito!' : '¡Combo / receta creado en Supabase!', 'success');
+    return recetaId;
+  } catch (err) {
+    console.error('Error en apiGuardarReceta:', err);
+    mostrarNotificacion('Error al guardar receta: ' + (err.message || err), 'error');
+    return null;
+  }
+}
+
+async function apiEliminarReceta(recetaId) {
+  if (!window.supabaseClient) return false;
+  try {
+    const { error } = await window.supabaseClient.from('recetas').delete().eq('id', recetaId);
+    if (error) throw error;
+    mostrarNotificacion('Receta / combo eliminado.', 'info');
+    return true;
+  } catch (err) {
+    console.error('Error al eliminar receta:', err);
+    mostrarNotificacion('No se pudo eliminar: ' + err.message, 'error');
+    return false;
+  }
+}
+
+async function apiFabricarLoteReceta(recetaId, cantidadLotes) {
+  if (!window.supabaseClient) return false;
+  const receta = recetasCache.find(r => r.id === recetaId);
+  if (!receta) return false;
+
+  const ings = receta.receta_ingredientes || [];
+  if (ings.length === 0) {
+    mostrarNotificacion('Este combo no tiene componentes de inventario asociados.', 'error');
+    return false;
+  }
+
+  // Verificar stock disponible antes de descontar
+  for (const ing of ings) {
+    const prod = ing.productos;
+    const reqQty = Math.ceil((Number(ing.cantidad) || 0) * cantidadLotes);
+    if (!prod) continue;
+    if ((Number(prod.stock_actual) || 0) < reqQty) {
+      mostrarNotificacion(`Stock insuficiente de "${prod.nombre}". Necesitas ${reqQty} y hay ${prod.stock_actual}.`, 'error');
+      return false;
+    }
+  }
+
+  const usuario = JSON.parse(localStorage.getItem('bg_auth_user') || '{}').nombre || 'Gabriel Admin';
+
+  // Descontar cada componente y registrar en Kardex
+  for (const ing of ings) {
+    const reqQty = Math.max(1, Math.round((Number(ing.cantidad) || 1) * cantidadLotes));
+    await apiRegistrarMovimiento({
+      productoId: ing.producto_id,
+      tipo: 'salida',
+      cantidad: reqQty,
+      motivo: `Armado lote: ${receta.nombre} (x${cantidadLotes})`,
+      usuario
+    });
+  }
+
+  // Actualizar contador de fabricados en recetas
+  const nuevoTotalFabricado = (Number(receta.fabricados_mes) || 0) + cantidadLotes;
+  await window.supabaseClient
+    .from('recetas')
+    .update({ fabricados_mes: nuevoTotalFabricado })
+    .eq('id', recetaId);
+
+  mostrarNotificacion(`¡${cantidadLotes} lote(s) de "${receta.nombre}" armado(s) y descontado(s) del Kardex!`, 'success');
+  return true;
+}
+
+function renderizarTablaRecetas() {
+  const recipesTable = document.getElementById('recipesTable');
+  if (!recipesTable) return;
+  const tbody = recipesTable.querySelector('tbody');
+  if (!tbody) return;
+
+  const q = (document.getElementById('recipesSearchInput')?.value || '').trim().toLowerCase();
+  const filtradas = recetasCache.filter(r => {
+    if (!q) return true;
+    const nombreMatch = (r.nombre || '').toLowerCase().includes(q);
+    const ingMatch = (r.receta_ingredientes || []).some(i => (i.productos?.nombre || '').toLowerCase().includes(q));
+    return nombreMatch || ingMatch;
+  });
+
+  if (filtradas.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="py-10 text-center text-slate-400">
+          ${recetasCache.length === 0
+            ? 'No hay recetas o combos registrados aún. Haz clic en <strong>"Nueva Receta / Combo"</strong> para armar el primero.'
+            : 'No hay combos que coincidan con tu búsqueda.'}
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = '';
+  filtradas.forEach(r => {
+    const ings = r.receta_ingredientes || [];
+    const costoReal = ings.length > 0
+      ? ings.reduce((acc, i) => acc + ((Number(i.productos?.precio_costo) || 0) * (Number(i.cantidad) || 0)), 0)
+      : (Number(r.costo_insumos) || 0);
+    const precio = Number(r.precio_venta) || 0;
+    const margen = precio > 0 ? (((precio - costoReal) / precio) * 100) : 0;
+
+    const ingTexto = ings.length > 0
+      ? ings.map(i => `${Number(i.cantidad)}x ${escapeHTML(i.productos?.nombre || 'Repuesto')}`).join(' + ')
+      : '<span class="text-slate-400 italic">Sin componentes vinculados</span>';
+
+    const margenColor = margen >= 30
+      ? 'bg-emerald-50 text-emerald-600'
+      : margen > 0
+        ? 'bg-amber-50 text-amber-600'
+        : 'bg-rose-50 text-rose-600';
+
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-slate-50/50 transition';
+    tr.innerHTML = `
+      <td class="py-3.5 px-5">
+        <p class="font-bold text-slate-800">${escapeHTML(r.nombre)}</p>
+        ${r.descripcion ? `<p class="text-[11px] text-slate-400">${escapeHTML(r.descripcion)}</p>` : ''}
+      </td>
+      <td class="py-3.5 px-4 text-slate-600">${ingTexto}</td>
+      <td class="py-3.5 px-4 text-right text-slate-600 font-semibold">$${costoReal.toFixed(2)}</td>
+      <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$${precio.toFixed(2)}</td>
+      <td class="py-3.5 px-4 text-center">
+        <span class="px-2 py-0.5 rounded-full text-xs font-bold ${margenColor}">${margen.toFixed(1)}%</span>
+      </td>
+      <td class="py-3.5 px-4 text-center font-semibold text-slate-700">${Number(r.fabricados_mes) || 0}</td>
+      <td class="py-3.5 px-4 text-right whitespace-nowrap">
+        <button class="btn-edit-recipe p-1.5 text-slate-400 hover:text-[#7036ee] transition cursor-pointer" data-id="${r.id}" title="Editar combo">
+          <i data-lucide="edit-3" class="w-4 h-4"></i>
+        </button>
+        <button class="btn-delete-recipe p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer" data-id="${r.id}" title="Eliminar combo">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (window.lucide) window.lucide.createIcons();
+
+  tbody.querySelectorAll('.btn-edit-recipe').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (typeof window.abrirModalEditarReceta === 'function') {
+        window.abrirModalEditarReceta(btn.getAttribute('data-id'));
+      }
+    });
+  });
+
+  tbody.querySelectorAll('.btn-delete-recipe').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id');
+      const rec = recetasCache.find(r => r.id === id);
+      if (confirm(`¿Seguro que deseas eliminar "${rec?.nombre || 'esta receta'}"?`)) {
+        const ok = await apiEliminarReceta(id);
+        if (ok) await sincronizarRecetasUI();
+      }
+    });
+  });
+}
+
+async function sincronizarRecetasUI() {
+  const recipesTable = document.getElementById('recipesTable');
+  if (!recipesTable) return;
+
+  const [resRecetas, productos] = await Promise.all([
+    apiObtenerRecetas(),
+    apiObtenerProductos()
+  ]);
+
+  if (!resRecetas.ok || !productos) {
+    actualizarBadgeEstado(false);
+    const tbody = recipesTable.querySelector('tbody');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-8 text-center text-amber-700 bg-amber-50/50 px-4">
+            ${resRecetas.tableMissing
+              ? 'Faltan las tablas <strong>recetas</strong> y <strong>receta_ingredientes</strong> en tu Supabase. Ejecuta el bloque 8B/8C de <code>schema.sql</code> en el SQL Editor de Supabase.'
+              : 'No se pudo conectar con Supabase. Verifica tu conexión.'}
+          </td>
+        </tr>
+      `;
+    }
+    return;
+  }
+
+  actualizarBadgeEstado(true);
+  recetasProductosCache = productos;
+  recetasCache = resRecetas.data || [];
+
+  // Calcular KPIs de Recetas & Combos
+  let sumMargen = 0;
+  let sumCostRatio = 0;
+  let totalFabricados = 0;
+
+  recetasCache.forEach(r => {
+    const ings = r.receta_ingredientes || [];
+    const costo = ings.length > 0
+      ? ings.reduce((acc, i) => acc + ((Number(i.productos?.precio_costo) || 0) * (Number(i.cantidad) || 0)), 0)
+      : (Number(r.costo_insumos) || 0);
+    const precio = Number(r.precio_venta) || 0;
+    const margen = precio > 0 ? (((precio - costo) / precio) * 100) : 0;
+    const costRatio = precio > 0 ? ((costo / precio) * 100) : 0;
+
+    sumMargen += margen;
+    sumCostRatio += costRatio;
+    totalFabricados += Number(r.fabricados_mes) || 0;
+  });
+
+  const count = recetasCache.length;
+  const avgMargin = count > 0 ? (sumMargen / count) : 0;
+  const avgCostRatio = count > 0 ? (sumCostRatio / count) : 0;
+
+  const elCount = document.getElementById('recipesCountKpi');
+  const elMargin = document.getElementById('recipesAvgMarginKpi');
+  const elMarginBadge = document.getElementById('recipesAvgMarginBadge');
+  const elCostRatio = document.getElementById('recipesAvgCostRatioKpi');
+  const elProduced = document.getElementById('recipesProducedMonthKpi');
+
+  if (elCount) elCount.textContent = `${count} Combo${count !== 1 ? 's' : ''}`;
+  if (elMargin) elMargin.textContent = `${avgMargin.toFixed(1)}%`;
+  if (elMarginBadge) elMarginBadge.textContent = `${avgMargin >= 0 ? '+' : ''}${avgMargin.toFixed(1)}%`;
+  if (elCostRatio) elCostRatio.textContent = `${avgCostRatio.toFixed(1)}%`;
+  if (elProduced) elProduced.textContent = `${totalFabricados} Unidad${totalFabricados !== 1 ? 'es' : ''}`;
+
+  renderizarTablaRecetas();
+}
+
+function vincularFormulariosRecetas() {
+  const recipeModal = document.getElementById('recipeModal');
+  const recipeForm = document.getElementById('recipeForm');
+  const simModal = document.getElementById('costSimulatorModal');
+  const batchModal = document.getElementById('produceBatchModal');
+  const batchForm = document.getElementById('produceBatchForm');
+
+  if (!recipeModal || !recipeForm) return;
+
+  const editIdInput = document.getElementById('recipeEditId');
+  const modalTitle = document.getElementById('recipeModalTitle');
+  const nameInput = document.getElementById('recipeNameInput');
+  const descInput = document.getElementById('recipeDescInput');
+  const priceInput = document.getElementById('recipePriceInput');
+  const ingSelect = document.getElementById('recipeIngredientSelect');
+  const ingQtyInput = document.getElementById('recipeIngredientQty');
+  const ingListEl = document.getElementById('recipeIngredientsList');
+
+  function actualizarPreviewCosteoReceta() {
+    const costo = ingredientesDraft.reduce((acc, i) => acc + (Number(i.precio_costo) || 0) * (Number(i.cantidad) || 0), 0);
+    const precio = Number(priceInput.value) || 0;
+    const utilidad = precio - costo;
+    const margen = precio > 0 ? ((utilidad / precio) * 100) : 0;
+
+    document.getElementById('recipeCostPreview').textContent = `$${costo.toFixed(2)}`;
+    document.getElementById('recipeProfitPreview').textContent = `$${utilidad.toFixed(2)}`;
+    document.getElementById('recipeMarginPreview').textContent = `${margen.toFixed(1)}%`;
+  }
+
+  function renderIngredientesDraft() {
+    if (ingredientesDraft.length === 0) {
+      ingListEl.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-2">Aún no hay componentes agregados a este kit.</p>';
+      actualizarPreviewCosteoReceta();
+      return;
+    }
+
+    ingListEl.innerHTML = '';
+    ingredientesDraft.forEach((ing, idx) => {
+      const subtotal = (Number(ing.precio_costo) || 0) * (Number(ing.cantidad) || 0);
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs';
+      row.innerHTML = `
+        <div class="truncate pr-2">
+          <span class="font-bold text-[#7036ee]">${ing.cantidad}x</span>
+          <span class="font-semibold text-slate-800 ml-1">${escapeHTML(ing.nombre)}</span>
+          <span class="text-slate-400 ml-1">($${Number(ing.precio_costo).toFixed(2)} c/u)</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="font-bold text-slate-700">$${subtotal.toFixed(2)}</span>
+          <button type="button" data-idx="${idx}" class="btn-remove-ing text-rose-400 hover:text-rose-600 p-0.5 cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `;
+      ingListEl.appendChild(row);
+    });
+    if (window.lucide) window.lucide.createIcons();
+
+    ingListEl.querySelectorAll('.btn-remove-ing').forEach(b => {
+      b.addEventListener('click', () => {
+        ingredientesDraft.splice(parseInt(b.getAttribute('data-idx'), 10), 1);
+        renderIngredientesDraft();
+      });
+    });
+
+    actualizarPreviewCosteoReceta();
+  }
+
+  async function poblarSelectProductosReceta() {
+    const prods = recetasProductosCache.length > 0 ? recetasProductosCache : (await apiObtenerProductos() || []);
+    ingSelect.innerHTML = '<option value="">-- Selecciona un repuesto / insumo --</option>';
+    prods.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.setAttribute('data-nombre', p.nombre);
+      opt.setAttribute('data-costo', p.precio_costo);
+      opt.setAttribute('data-unidad', p.unidad_medida || 'Und.');
+      opt.textContent = `${p.nombre} (Costo: $${Number(p.precio_costo).toFixed(2)} | Stock: ${p.stock_actual})`;
+      ingSelect.appendChild(opt);
+    });
+  }
+
+  async function abrirModalReceta(recetaEditar = null) {
+    await poblarSelectProductosReceta();
+    if (recetaEditar) {
+      editIdInput.value = recetaEditar.id;
+      modalTitle.textContent = 'Editar Receta / Combo';
+      nameInput.value = recetaEditar.nombre || '';
+      descInput.value = recetaEditar.descripcion || '';
+      priceInput.value = Number(recetaEditar.precio_venta || 0).toFixed(2);
+      ingredientesDraft = (recetaEditar.receta_ingredientes || []).map(i => ({
+        producto_id: i.producto_id,
+        nombre: i.productos?.nombre || 'Producto',
+        precio_costo: Number(i.productos?.precio_costo) || 0,
+        unidad_medida: i.productos?.unidad_medida || 'Und.',
+        cantidad: Number(i.cantidad) || 1
+      }));
+    } else {
+      editIdInput.value = '';
+      modalTitle.textContent = 'Nueva Receta / Combo';
+      recipeForm.reset();
+      ingredientesDraft = [];
+    }
+    renderIngredientesDraft();
+    toggleModalUI(recipeModal, true);
+  }
+
+  window.abrirModalEditarReceta = (id) => {
+    const rec = recetasCache.find(r => r.id === id);
+    if (rec) abrirModalReceta(rec);
+  };
+
+  document.getElementById('btnNuevaReceta')?.addEventListener('click', () => abrirModalReceta(null));
+  document.getElementById('closeRecipeModalBtn')?.addEventListener('click', () => toggleModalUI(recipeModal, false));
+  document.getElementById('cancelRecipeModalBtn')?.addEventListener('click', () => toggleModalUI(recipeModal, false));
+  recipeModal.addEventListener('click', (e) => {
+    if (e.target === recipeModal) toggleModalUI(recipeModal, false);
+  });
+
+  priceInput.addEventListener('input', actualizarPreviewCosteoReceta);
+
+  document.getElementById('btnAddIngredientRow')?.addEventListener('click', () => {
+    const pid = ingSelect.value;
+    const qty = parseFloat(ingQtyInput.value);
+    if (!pid || isNaN(qty) || qty <= 0) {
+      mostrarNotificacion('Selecciona un componente y una cantidad mayor a 0.', 'error');
+      return;
+    }
+    const opt = ingSelect.options[ingSelect.selectedIndex];
+    const existente = ingredientesDraft.find(i => i.producto_id === pid);
+    if (existente) {
+      existente.cantidad = Number((existente.cantidad + qty).toFixed(2));
+    } else {
+      ingredientesDraft.push({
+        producto_id: pid,
+        nombre: opt.getAttribute('data-nombre'),
+        precio_costo: Number(opt.getAttribute('data-costo')) || 0,
+        unidad_medida: opt.getAttribute('data-unidad') || 'Und.',
+        cantidad: qty
+      });
+    }
+    ingQtyInput.value = '1';
+    ingSelect.value = '';
+    renderIngredientesDraft();
+  });
+
+  recipeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (ingredientesDraft.length === 0) {
+      mostrarNotificacion('Agrega al menos un componente del inventario al combo.', 'error');
+      return;
+    }
+
+    const submitBtn = recipeForm.querySelector('button[type="submit"]');
+    const originalText = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Guardando...';
+    }
+
+    const ok = await apiGuardarReceta({
+      id: editIdInput.value || null,
+      nombre: nameInput.value.trim(),
+      descripcion: descInput.value.trim(),
+      precio_venta: parseFloat(priceInput.value) || 0,
+      ingredientes: ingredientesDraft
+    });
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+
+    if (ok) {
+      toggleModalUI(recipeModal, false);
+      await sincronizarRecetasUI();
+    }
+  });
+
+  // Simulador de Costeo
+  if (simModal) {
+    const simCost = document.getElementById('simCostInput');
+    const simMargin = document.getElementById('simMarginInput');
+    function recalcularSim() {
+      const c = Number(simCost?.value) || 0;
+      const m = Math.min(95, Math.max(0, Number(simMargin?.value) || 0));
+      const sugerido = m < 100 ? (c / (1 - (m / 100))) : c;
+      const ganancia = sugerido - c;
+      const conIva = sugerido * 1.16;
+      document.getElementById('simSuggestedPrice').textContent = `$${sugerido.toFixed(2)}`;
+      document.getElementById('simProfitAmount').textContent = `+$${ganancia.toFixed(2)}`;
+      document.getElementById('simPriceWithVat').textContent = `$${conIva.toFixed(2)}`;
+    }
+    simCost?.addEventListener('input', recalcularSim);
+    simMargin?.addEventListener('input', recalcularSim);
+    document.getElementById('btnSimuladorCosteo')?.addEventListener('click', () => {
+      recalcularSim();
+      toggleModalUI(simModal, true);
+    });
+    document.getElementById('closeSimModalBtn')?.addEventListener('click', () => toggleModalUI(simModal, false));
+    document.getElementById('closeSimFooterBtn')?.addEventListener('click', () => toggleModalUI(simModal, false));
+    simModal.addEventListener('click', (e) => {
+      if (e.target === simModal) toggleModalUI(simModal, false);
+    });
+  }
+
+  // Fabricar Lote (Descargo de Stock en Inventario & Kardex)
+  if (batchModal && batchForm) {
+    const batchSelect = document.getElementById('batchRecipeSelect');
+    const batchQty = document.getElementById('batchQtyInput');
+    const batchPreview = document.getElementById('batchIngredientsPreview');
+
+    function actualizarPreviewLote() {
+      const rec = recetasCache.find(r => r.id === batchSelect.value);
+      const qty = Math.max(1, parseInt(batchQty.value, 10) || 1);
+      if (!rec) {
+        batchPreview.innerHTML = '<p class="text-slate-400">Selecciona un kit para ver los repuestos que se descargarán del inventario.</p>';
+        return;
+      }
+      const ings = rec.receta_ingredientes || [];
+      if (ings.length === 0) {
+        batchPreview.innerHTML = '<p class="text-amber-600">Este combo no tiene componentes vinculados.</p>';
+        return;
+      }
+      batchPreview.innerHTML = '<p class="font-bold text-slate-700 mb-1">Descuento automático de inventario:</p>' +
+        ings.map(i => {
+          const req = Math.max(1, Math.round((Number(i.cantidad) || 1) * qty));
+          const stock = Number(i.productos?.stock_actual) || 0;
+          const ok = stock >= req;
+          return `<div class="flex justify-between ${ok ? 'text-slate-600' : 'text-rose-600 font-bold'}">
+            <span>• ${escapeHTML(i.productos?.nombre || 'Repuesto')}</span>
+            <span>-${req} (Disp: ${stock})</span>
+          </div>`;
+        }).join('');
+    }
+
+    document.getElementById('btnFabricarLote')?.addEventListener('click', () => {
+      if (recetasCache.length === 0) {
+        mostrarNotificacion('Primero crea al menos un combo o receta.', 'info');
+        return;
+      }
+      batchSelect.innerHTML = '<option value="">-- Selecciona un combo --</option>';
+      recetasCache.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.nombre} ($${Number(r.precio_venta).toFixed(2)})`;
+        batchSelect.appendChild(opt);
+      });
+      batchQty.value = '1';
+      actualizarPreviewLote();
+      toggleModalUI(batchModal, true);
+    });
+
+    batchSelect?.addEventListener('change', actualizarPreviewLote);
+    batchQty?.addEventListener('input', actualizarPreviewLote);
+    document.getElementById('closeBatchModalBtn')?.addEventListener('click', () => toggleModalUI(batchModal, false));
+    document.getElementById('cancelBatchModalBtn')?.addEventListener('click', () => toggleModalUI(batchModal, false));
+    batchModal.addEventListener('click', (e) => {
+      if (e.target === batchModal) toggleModalUI(batchModal, false);
+    });
+
+    batchForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const rid = batchSelect.value;
+      const qty = Math.max(1, parseInt(batchQty.value, 10) || 1);
+      if (!rid) return;
+
+      const submitBtn = batchForm.querySelector('button[type="submit"]');
+      const orig = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Descargando stock...';
+      }
+
+      const ok = await apiFabricarLoteReceta(rid, qty);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = orig;
+      }
+      if (ok) {
+        toggleModalUI(batchModal, false);
+        await sincronizarRecetasUI();
+      }
+    });
+  }
+
+  document.getElementById('recipesSearchInput')?.addEventListener('input', renderizarTablaRecetas);
+
+  document.getElementById('btnExportarRecetas')?.addEventListener('click', () => {
+    if (recetasCache.length === 0) {
+      mostrarNotificacion('No hay combos registrados para exportar.', 'info');
+      return;
+    }
+    const headers = ['Nombre', 'Descripcion', 'Componentes', 'Costo Insumos ($)', 'Precio Venta ($)', 'Margen (%)', 'Armados'];
+    const rows = recetasCache.map(r => {
+      const ings = r.receta_ingredientes || [];
+      const costo = ings.length > 0
+        ? ings.reduce((acc, i) => acc + ((Number(i.productos?.precio_costo) || 0) * (Number(i.cantidad) || 0)), 0)
+        : (Number(r.costo_insumos) || 0);
+      const precio = Number(r.precio_venta) || 0;
+      const margen = precio > 0 ? (((precio - costo) / precio) * 100) : 0;
+      const comp = ings.map(i => `${i.cantidad}x ${i.productos?.nombre || ''}`).join(' + ');
+      return [r.nombre, r.descripcion || '', comp, costo.toFixed(2), precio.toFixed(2), margen.toFixed(1) + '%', r.fabricados_mes || 0];
+    });
+    descargarCSV('catalogo_combos_bg3.csv', headers, rows);
+    mostrarNotificacion('Catálogo de combos exportado en CSV.', 'success');
+  });
+}
+
+// Helpers de formato y seguridad
 function escapeHTML(str) {
   if (!str) return '';
   return String(str)
@@ -2724,6 +3776,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('inventoryTable')) {
     sincronizarInventarioUI();
     vincularFormularioIngreso();
+  }
+
+  // Si estamos en la pantalla de registros / Kardex (registros-inventario.html)
+  if (document.getElementById('kardexTable')) {
+    sincronizarKardexUI();
+    vincularFormulariosKardex();
+  }
+
+  // Si estamos en la pantalla de recetas y combos (recetas-combos.html)
+  if (document.getElementById('recipesTable')) {
+    sincronizarRecetasUI();
+    vincularFormulariosRecetas();
   }
 
   // Si estamos en la pantalla de ventas

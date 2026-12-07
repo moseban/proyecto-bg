@@ -619,6 +619,8 @@ document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => toast.remove(), 300);
     }, 3200);
   }
+  window.showToast = showToast;
+  window.mostrarNotificacion = showToast;
 
   // Gráfico de Utilidad vs Facturación en index.html
   const ctx = document.getElementById('financeChart');

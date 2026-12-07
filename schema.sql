@@ -102,6 +102,27 @@ CREATE TABLE IF NOT EXISTS configuracion (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- 8B. TABLA: RECETAS Y COMBOS (KITS DE REPUESTOS / PRODUCCIÓN)
+CREATE TABLE IF NOT EXISTS recetas (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    nombre VARCHAR(200) NOT NULL,
+    descripcion TEXT,
+    costo_insumos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    precio_venta NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    fabricados_mes INT NOT NULL DEFAULT 0,
+    activo BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 8C. TABLA: INGREDIENTES / COMPONENTES DE RECETAS Y COMBOS
+CREATE TABLE IF NOT EXISTS receta_ingredientes (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    receta_id UUID REFERENCES recetas(id) ON DELETE CASCADE,
+    producto_id UUID REFERENCES productos(id) ON DELETE CASCADE,
+    cantidad NUMERIC(12, 2) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- 9. POLÍTICAS DE ACCESO PÚBLICO (Row-Level Security abierto para desarrollo)
 ALTER TABLE productos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE movimientos_inventario ENABLE ROW LEVEL SECURITY;
@@ -110,6 +131,8 @@ ALTER TABLE detalle_ventas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gastos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cuentas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE configuracion ENABLE ROW LEVEL SECURITY;
+ALTER TABLE recetas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE receta_ingredientes ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Acceso total productos" ON productos FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total movimientos" ON movimientos_inventario FOR ALL USING (true) WITH CHECK (true);
@@ -118,6 +141,8 @@ CREATE POLICY "Acceso total detalle_ventas" ON detalle_ventas FOR ALL USING (tru
 CREATE POLICY "Acceso total gastos" ON gastos FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total cuentas" ON cuentas FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Acceso total configuracion" ON configuracion FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Acceso total recetas" ON recetas FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Acceso total receta_ingredientes" ON receta_ingredientes FOR ALL USING (true) WITH CHECK (true);
 
 -- 10. DATOS INICIALES DE CONFIGURACIÓN
 INSERT INTO configuracion (id, nombre_comercial, rif, telefono, email, direccion, moneda, tasa_cambio, iva)

@@ -167,13 +167,6 @@
               </div>
               <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
             </a>
-            <a href="comercio.html" class="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition">
-              <div class="flex items-center gap-3">
-                <i data-lucide="store" class="w-4 h-4 text-slate-400"></i>
-                <span>Comercio</span>
-              </div>
-              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
-            </a>
           </nav>
         </div>
       </div>
@@ -187,10 +180,16 @@
     <main class="flex-1 p-4 md:p-8 overflow-y-auto max-w-[1400px] mx-auto w-full">
 
       <!-- Título de sección -->
-      <div class="flex items-center gap-3 mb-6">
-        <div class="flex items-center gap-2">
-          <i data-lucide="sparkles" class="w-5 h-5 text-slate-700"></i>
-          <h1 class="text-base md:text-lg font-extrabold text-slate-800 tracking-wider uppercase">RECETAS, COMBOS & PRODUCCIÓN</h1>
+      <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-5 h-5 text-slate-700"></i>
+            <h1 class="text-base md:text-lg font-extrabold text-slate-800 tracking-wider uppercase">RECETAS, COMBOS & PRODUCCIÓN</h1>
+          </div>
+          <div id="dbStatusBadge" class="bg-emerald-50 text-emerald-700 font-semibold text-xs py-1.5 px-3 rounded-full border border-emerald-200 flex items-center gap-1.5 shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Conectando a Supabase...</span>
+          </div>
         </div>
         <a href="#" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7036ee] hover:underline bg-purple-50 px-2.5 py-1 rounded-full border border-purple-100">
           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
@@ -200,24 +199,24 @@
 
       <!-- Fila 1: Botones de Acción -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
-        <button id="openNewRecipeBtn" class="w-full bg-[#7036ee] hover:bg-[#5f2ad3] text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98]">
+        <button id="btnNuevaReceta" class="w-full bg-[#7036ee] hover:bg-[#5f2ad3] text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Nueva Receta / Combo</span>
         </button>
 
-        <button class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98]">
+        <button id="btnSimuladorCosteo" class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="calculator" class="w-4 h-4"></i>
           <span>Simulador de Costeo</span>
         </button>
 
-        <button class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98]">
+        <button id="btnFabricarLote" class="w-full bg-white hover:bg-purple-50/50 text-[#7036ee] border border-[#7036ee] font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="factory" class="w-4 h-4"></i>
-          <span>Fabricar Lote (Merma/Descargo)</span>
+          <span>Fabricar Lote (Descargo)</span>
         </button>
 
-        <button id="downloadReportBtn" class="btn-coral-gradient w-full text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98]">
+        <button id="btnExportarRecetas" class="btn-coral-gradient w-full text-white font-semibold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-xs transition active:scale-[0.98] cursor-pointer">
           <i data-lucide="file-down" class="w-4 h-4"></i>
-          <span>Fichas Técnicas PDF</span>
+          <span>Exportar Catálogo (CSV)</span>
         </button>
       </div>
 
@@ -225,23 +224,23 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 mb-6">
         <div class="bg-gradient-to-br from-[#7439ee] to-[#8c4bf8] text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-purple-100">Fórmulas Activas</span>
+            <span class="text-xs font-semibold text-purple-100">Fórmulas / Kits Activos</span>
             <i data-lucide="layers" class="w-5 h-5 text-purple-200"></i>
           </div>
           <div class="mt-4">
-            <div class="text-2xl lg:text-3xl font-extrabold tracking-tight">12 Combos / Recetas</div>
-            <div class="mt-2 text-xs text-purple-200">Descargo automático de insumos</div>
+            <div id="recipesCountKpi" class="text-2xl lg:text-3xl font-extrabold tracking-tight">0 Combos</div>
+            <div class="mt-2 text-xs text-purple-200">Descargo automático de repuestos</div>
           </div>
         </div>
 
         <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold text-slate-700">Margen Bruto Promedio</span>
-            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">+61.5%</span>
+            <span id="recipesAvgMarginBadge" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">0.0%</span>
           </div>
           <div class="mt-4">
-            <div class="text-2xl lg:text-3xl font-extrabold text-emerald-600 tracking-tight">61.5%</div>
-            <div class="mt-2 text-xs text-slate-400">Rentabilidad por producto compuesto</div>
+            <div id="recipesAvgMarginKpi" class="text-2xl lg:text-3xl font-extrabold text-emerald-600 tracking-tight">0.0%</div>
+            <div class="mt-2 text-xs text-slate-400">Rentabilidad por kit compuesto</div>
           </div>
         </div>
 
@@ -251,19 +250,19 @@
             <i data-lucide="pie-chart" class="w-5 h-5 text-[#7036ee]"></i>
           </div>
           <div class="mt-4">
-            <div class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">38.5%</div>
-            <div class="mt-2 text-xs text-slate-400">Food Cost / Material Ratio</div>
+            <div id="recipesAvgCostRatioKpi" class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">0.0%</div>
+            <div class="mt-2 text-xs text-slate-400">Relación Costo / Precio Venta</div>
           </div>
         </div>
 
         <div class="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-700">Fabricados Este Mes</span>
+            <span class="text-xs font-semibold text-slate-700">Kits Armados / Lotes</span>
             <i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>
           </div>
           <div class="mt-4">
-            <div class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">145 Unidades</div>
-            <div class="mt-2 text-xs text-slate-400">Generados en cocina/taller</div>
+            <div id="recipesProducedMonthKpi" class="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">0 Unidades</div>
+            <div class="mt-2 text-xs text-slate-400">Lotes registrados en sistema</div>
           </div>
         </div>
       </div>
@@ -272,68 +271,34 @@
       <div class="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden mb-12">
         <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-slate-800">Catálogo de Recetas y Combos</h2>
-            <p class="text-xs text-slate-400">Insumos asociados, cálculo de costo unitario y margen comercial</p>
+            <h2 class="text-base font-bold text-slate-800">Catálogo de Kits, Combos y Recetas</h2>
+            <p class="text-xs text-slate-400">Repuestos asociados desde inventario, cálculo de costo y margen comercial</p>
+          </div>
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="recipesSearchInput" placeholder="Buscar kit o componente..." class="text-xs pl-8 pr-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] w-56">
           </div>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs md:text-sm">
+          <table id="recipesTable" class="w-full text-left border-collapse text-xs md:text-sm">
             <thead>
               <tr class="bg-slate-50/70 border-b border-slate-100 text-slate-500 font-semibold text-xs">
-                <th class="py-3 px-5">Nombre del Combo / Receta</th>
-                <th class="py-3 px-4">Ingredientes / Insumos del Inventario</th>
+                <th class="py-3 px-5">Nombre del Combo / Kit</th>
+                <th class="py-3 px-4">Componentes / Insumos del Inventario</th>
                 <th class="py-3 px-4 text-right">Costo Insumos ($)</th>
                 <th class="py-3 px-4 text-right">Precio Venta ($)</th>
                 <th class="py-3 px-4 text-center">Margen (%)</th>
+                <th class="py-3 px-4 text-center">Armados</th>
                 <th class="py-3 px-4 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <!-- Item 1 -->
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800">Combo Repuestos Pro</td>
-                <td class="py-3.5 px-4 text-slate-600">1x Amortiguador X + 2x Retrovisor X</td>
-                <td class="py-3.5 px-4 text-right text-slate-600 font-semibold">$120.00</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$190.00</td>
-                <td class="py-3.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">36.8%</span></td>
-                <td class="py-3.5 px-4 text-right">
-                  <button class="p-1 text-slate-400 hover:text-[#7036ee]"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                </td>
-              </tr>
-
-              <!-- Item 2 -->
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800">Pack Hielo Party</td>
-                <td class="py-3.5 px-4 text-slate-600">10x Hielo + 4x Bebidas / Refrescos</td>
-                <td class="py-3.5 px-4 text-right text-slate-600 font-semibold">$6.00</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$15.00</td>
-                <td class="py-3.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">60.0%</span></td>
-                <td class="py-3.5 px-4 text-right">
-                  <button class="p-1 text-slate-400 hover:text-[#7036ee]"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                </td>
-              </tr>
-
-              <!-- Item 3 -->
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800">Cortina Confeccionada Standard</td>
-                <td class="py-3.5 px-4 text-slate-600">4 mts. Tela Gabriel + Costura e Hilos</td>
-                <td class="py-3.5 px-4 text-right text-slate-600 font-semibold">$16.00</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$38.00</td>
-                <td class="py-3.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">57.8%</span></td>
-                <td class="py-3.5 px-4 text-right">
-                  <button class="p-1 text-slate-400 hover:text-[#7036ee]"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
-                </td>
-              </tr>
-
-              <!-- Item 4 -->
-              <tr class="hover:bg-slate-50/50">
-                <td class="py-3.5 px-5 font-bold text-slate-800">Jugo de Guayaba Frappé</td>
-                <td class="py-3.5 px-4 text-slate-600">0.5 Kg. Guayaba + 1x Hielo + Endulzante</td>
-                <td class="py-3.5 px-4 text-right text-slate-600 font-semibold">$3.60</td>
-                <td class="py-3.5 px-4 text-right font-extrabold text-[#7036ee]">$8.00</td>
-                <td class="py-3.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600">55.0%</span></td>
-                <td class="py-3.5 px-4 text-right">
-                  <button class="p-1 text-slate-400 hover:text-[#7036ee]"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+              <tr>
+                <td colspan="7" class="py-10 text-center text-slate-400">
+                  <div class="flex items-center justify-center gap-2">
+                    <div class="w-5 h-5 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span>Cargando combos y recetas desde Supabase...</span>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -349,6 +314,267 @@
     <i data-lucide="message-square" class="w-5 h-5"></i>
   </button>
 
+  <!-- ==================== MODAL: NUEVA / EDITAR RECETA O COMBO ==================== -->
+  <div id="recipeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-xl p-6 transform scale-95 opacity-0 transition-all duration-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-[#7036ee] flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <h3 id="recipeModalTitle" class="text-base font-bold text-slate-800">Nueva Receta / Combo</h3>
+        </div>
+        <button id="closeRecipeModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="recipeForm" class="mt-4 space-y-4">
+        <input type="hidden" id="recipeEditId" value="">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="recipeNameInput">Nombre del Kit / Combo *</label>
+            <input type="text" id="recipeNameInput" required placeholder="Ej. Kit Cambio de Aceite Premium" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition font-medium">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="recipePriceInput">Precio Venta ($) *</label>
+            <input type="number" id="recipePriceInput" step="0.01" min="0.01" required placeholder="0.00" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition font-bold text-[#7036ee]">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="recipeDescInput">Descripción / Notas</label>
+          <input type="text" id="recipeDescInput" placeholder="Opcional: aplicación o detalle del kit" class="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+        </div>
+
+        <!-- Selector para agregar ingredientes desde Supabase -->
+        <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">Componentes del Inventario *</span>
+            <span class="text-[11px] text-slate-400">Calcula el costo automáticamente</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select id="recipeIngredientSelect" class="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30">
+              <option value="">Cargando productos...</option>
+            </select>
+            <input type="number" id="recipeIngredientQty" min="0.1" step="0.1" value="1" class="w-20 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white text-center font-bold" placeholder="Cant.">
+            <button type="button" id="btnAddIngredientRow" class="px-3.5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-xs font-semibold rounded-xl transition cursor-pointer shrink-0">
+              + Agregar
+            </button>
+          </div>
+
+          <div id="recipeIngredientsList" class="space-y-1.5 max-h-40 overflow-y-auto">
+            <p class="text-[11px] text-slate-400 text-center py-2">Aún no hay componentes agregados a este kit.</p>
+          </div>
+        </div>
+
+        <!-- Resumen Costeo -->
+        <div class="bg-purple-50/70 border border-purple-100 rounded-xl p-3.5 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <span class="block text-[11px] text-slate-500 font-medium">Costo Insumos</span>
+            <span id="recipeCostPreview" class="text-sm font-extrabold text-slate-800">$0.00</span>
+          </div>
+          <div>
+            <span class="block text-[11px] text-slate-500 font-medium">Utilidad Bruta</span>
+            <span id="recipeProfitPreview" class="text-sm font-extrabold text-emerald-600">$0.00</span>
+          </div>
+          <div>
+            <span class="block text-[11px] text-slate-500 font-medium">Margen (%)</span>
+            <span id="recipeMarginPreview" class="text-sm font-extrabold text-[#7036ee]">0.0%</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelRecipeModalBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl shadow-md shadow-purple-500/25 transition cursor-pointer">Guardar Receta / Combo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SIMULADOR DE COSTEO ==================== -->
+  <div id="costSimulatorModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-[#7036ee] flex items-center justify-center">
+            <i data-lucide="calculator" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Simulador Rápido de Costeo</h3>
+        </div>
+        <button id="closeSimModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="simCostInput">Costo Total de Repuestos / Insumos ($)</label>
+          <input type="number" id="simCostInput" step="0.01" min="0" value="50.00" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 font-bold">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="simMarginInput">Margen Comercial Deseado (%)</label>
+          <input type="number" id="simMarginInput" step="1" min="1" max="95" value="35" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 font-bold">
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Precio de Venta Sugerido (sin IVA):</span>
+            <span id="simSuggestedPrice" class="font-black text-base text-[#7036ee]">$76.92</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Ganancia Neta por Unidad:</span>
+            <span id="simProfitAmount" class="font-bold text-emerald-600">+$26.92</span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-slate-200">
+            <span class="text-slate-500">Con IVA (16%):</span>
+            <span id="simPriceWithVat" class="font-bold text-slate-800">$89.23</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="button" id="closeSimFooterBtn" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl transition cursor-pointer">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FABRICAR LOTE (DESCARGO) ==================== -->
+  <div id="produceBatchModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="factory" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Fabricar / Armar Lote de Kits</h3>
+        </div>
+        <button id="closeBatchModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="produceBatchForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="batchRecipeSelect">Selecciona el Kit / Combo *</label>
+          <select id="batchRecipeSelect" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30">
+            <option value="">Selecciona un combo...</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="batchQtyInput">Cantidad de Lotes / Kits a Armar *</label>
+          <input type="number" id="batchQtyInput" min="1" step="1" value="1" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 font-bold">
+        </div>
+
+        <div id="batchIngredientsPreview" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1">
+          <p class="text-slate-400">Selecciona un kit para ver los repuestos que se descargarán del inventario.</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelBatchModalBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-md transition cursor-pointer">Confirmar y Descargar Stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NUEVA VENTA ==================== -->
+  <div id="newSaleModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs hidden">
+    <div class="modal-content-box bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md p-6 transform scale-95 opacity-0 transition-all duration-200">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-purple-100 text-[#7036ee] flex items-center justify-center">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800">Registrar Nueva Venta</h3>
+        </div>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="newSaleForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleClient">Cliente</label>
+          <input type="text" id="saleClient" required value="Consumidor Final" placeholder="Nombre del cliente o razón social" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleProductSelect">Producto / Servicio</label>
+          <select id="saleProductSelect" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+            <option value="">Cargando productos de Supabase...</option>
+          </select>
+          <p id="productStockBadge" class="text-[11px] text-slate-500 mt-1"></p>
+
+          <div id="customProductContainer" class="hidden mt-2">
+            <input type="text" id="saleProduct" placeholder="Escribe el nombre del ítem manual..." class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleQuantity">Cantidad</label>
+            <input type="number" id="saleQuantity" min="1" value="1" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="salePrice">Precio Unitario ($)</label>
+            <input type="number" step="0.01" id="salePrice" placeholder="0.00" required class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleChannel">Canal de Venta</label>
+            <select id="saleChannel" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+              <option value="Local">Local</option>
+              <option value="Delivery">Delivery</option>
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Web">Web</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" for="salePaymentMethod">Método de Pago</label>
+            <select id="salePaymentMethod" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+              <option value="Efectivo">Efectivo ($ / Bs.)</option>
+              <option value="Pago Móvil">Pago Móvil</option>
+              <option value="Transferencia">Transferencia bancaria</option>
+              <option value="Zelle">Zelle / PayPal</option>
+              <option value="Tarjeta / POS">Tarjeta / POS</option>
+              <option value="Crédito">Crédito (Por cobrar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" for="saleStatus">Estado de la Orden</label>
+          <select id="saleStatus" class="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#7036ee]/30 focus:border-[#7036ee] transition">
+            <option value="completada">Completada (Pagada y Despachada)</option>
+            <option value="pendiente">Pendiente (Por cobrar / Entregar)</option>
+          </select>
+        </div>
+
+        <!-- Previsualización de Total -->
+        <div class="bg-purple-50/70 border border-purple-100 rounded-xl p-3 flex items-center justify-between">
+          <span class="text-xs font-semibold text-purple-700">Total de la Orden:</span>
+          <span id="saleTotalPreview" class="text-lg font-black text-[#7036ee]">$0.00</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2 bg-[#7036ee] hover:bg-[#5f2ad3] text-white text-sm font-semibold rounded-xl shadow-md shadow-purple-500/25 transition">
+            Guardar Venta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
